@@ -1,5 +1,5 @@
 export default {
-  reviewTextSize: { label: "レビューの文字サイズ" },
+  reviewTextSize: { label: "レビューの文字サイズ", auto: "自動" },
   multi_label_selection: "マルチラベル",
   ranking: "ランキング",
   label_selection: "ラベル",

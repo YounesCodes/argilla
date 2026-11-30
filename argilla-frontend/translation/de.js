@@ -1,5 +1,5 @@
 export default {
-  reviewTextSize: { label: "Textgröße beim Prüfen" },
+  reviewTextSize: { label: "Textgröße beim Prüfen", auto: "Auto" },
   multi_label_selection: "Multi-Label",
   ranking: "Ranking",
   label_selection: "Label",

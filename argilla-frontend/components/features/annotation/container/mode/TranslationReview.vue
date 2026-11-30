@@ -5,7 +5,8 @@
     aria-label="Translation review"
   >
     <div class="translation-review__toolbar">
-      <ReviewTextSize v-model="textSize" />
+      <ReviewTextSize v-model="textSize" allow-auto />
+      <RecordStatus :record="record" />
       <PaginationFeedbackTask :recordCriteria="recordCriteria" />
       <button
         class="standard-view-button"
@@ -40,10 +41,11 @@
       ref="form"
       :key="record.id"
       class="translation-review__judgments"
+      :class="statusClass"
       :record="record"
       :datasetId="recordCriteria.datasetId"
       :hidden-question-names="hiddenQuestionNames"
-      :is-submit-disabled="useOverallDecision && !overallValue"
+      :is-submit-disabled="record.isSubmitted && !record.isModified"
       :show-discard-button="!record.isDiscarded"
       :is-draft-saving="isDraftSaving"
       :is-submitting="isSubmitting"
@@ -58,6 +60,10 @@
             v-for="card in cards"
             :key="card.question.id"
             class="translation-review__card"
+            :class="{
+              'translation-review__card--arabic':
+                card.question.name === 'final_darija_arabic',
+            }"
             :aria-label="card.label"
           >
             <h2>{{ card.label }}</h2>
@@ -73,29 +79,28 @@
         />
       </template>
       <template #after-questions>
-        <details
-          v-if="optionalNotes.length"
-          class="translation-review__details"
-        >
-          <summary>{{ $t("translationReview.notes") }}</summary>
-          <section v-for="question in optionalNotes" :key="question.id">
-            <h2>{{ question.title }}</h2>
-            <TextAreaContents :question="question" :is-focused="false" />
-          </section>
-        </details>
-        <details class="translation-review__details">
-          <summary>{{ $t("translationReview.originals") }}</summary>
-          <RecordFields
-            :record="record"
-            :fields="record.fields"
-            :recordCriteria="recordCriteria"
-          />
-        </details>
-        <details class="translation-review__details">
-          <summary>{{ $t("translationReview.filters") }}</summary>
-          <DatasetFilters :recordCriteria="recordCriteria" />
-          <AnnotationGuidelines />
-        </details>
+        <div class="translation-review__details">
+          <details v-if="optionalNotes.length">
+            <summary>{{ $t("translationReview.notes") }}</summary>
+            <section v-for="question in optionalNotes" :key="question.id">
+              <h2>{{ question.title }}</h2>
+              <TextAreaContents :question="question" :is-focused="false" />
+            </section>
+          </details>
+          <details>
+            <summary>{{ $t("translationReview.originals") }}</summary>
+            <RecordFields
+              :record="record"
+              :fields="record.fields"
+              :recordCriteria="recordCriteria"
+            />
+          </details>
+          <details>
+            <summary>{{ $t("translationReview.filters") }}</summary>
+            <DatasetFilters :recordCriteria="recordCriteria" />
+            <AnnotationGuidelines />
+          </details>
+        </div>
       </template>
     </QuestionsForm>
   </section>
@@ -106,7 +111,7 @@ import { useDataset } from "~/v1/infrastructure/storage/DatasetStorage";
 import {
   CRITERIA,
   REVIEW_DATASET,
-  overallDecision,
+  reviewDecisionQuestions,
 } from "./overallReviewDecision";
 export default {
   inject: { setReviewNavigation: { default: () => () => {} } },
@@ -117,11 +122,12 @@ export default {
   props: {
     record: { type: Object, required: true },
     recordCriteria: { type: Object, required: true },
+    statusClass: { type: String, required: true },
     isDraftSaving: { type: Boolean, required: true },
     isSubmitting: { type: Boolean, required: true },
     isDiscarding: { type: Boolean, required: true },
   },
-  data: () => ({ textSize: 20, navigationOpen: false }),
+  data: () => ({ textSize: null, navigationOpen: false }),
   methods: {
     toggleNavigation() {
       this.navigationOpen = !this.navigationOpen;
@@ -147,9 +153,7 @@ export default {
   },
   computed: {
     decisionQuestions() {
-      return this.record.questions.filter((question) =>
-        CRITERIA.includes(question.name)
-      );
+      return reviewDecisionQuestions(this.record.questions);
     },
     useOverallDecision() {
       return (
@@ -157,9 +161,6 @@ export default {
         this.decisionQuestions.length === 3 &&
         this.decisionQuestions.every((question) => question.isSingleLabelType)
       );
-    },
-    overallValue() {
-      return overallDecision(this.decisionQuestions);
     },
     optionalNotes() {
       return this.record.questions.filter(
@@ -174,7 +175,7 @@ export default {
       ];
     },
     textStyle() {
-      return { "--review-text-size": `${this.textSize}px` };
+      return this.textSize && { "--review-text-size": `${this.textSize}px` };
     },
     cards() {
       return [
@@ -195,11 +196,19 @@ export default {
 
 <style lang="scss" scoped>
 .translation-review {
+  --review-text-size: 20px;
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
   color: var(--fg-primary);
+  @include media(">=desktop") {
+    --review-text-size: 24px;
+    width: 100%;
+    max-width: 1520px;
+    margin-inline: auto;
+    padding-inline: $base-space * 3;
+  }
   &__toolbar {
     position: relative;
     flex-shrink: 0;
@@ -209,14 +218,37 @@ export default {
     gap: $base-space;
     padding: $base-space;
     border-bottom: 1px solid var(--bg-opacity-10);
+    @include media(">=desktop") {
+      gap: $base-space * 2;
+      padding-inline: 0;
+      margin-bottom: $base-space * 2;
+    }
+    :deep(.status-tag) {
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
     @include media("<=tablet") {
-      padding-block: 4px;
+      padding: 4px 8px;
+      gap: 6px;
+      flex-wrap: nowrap;
       :deep(.review-text-size label) {
         position: absolute;
         width: 1px;
         height: 1px;
         overflow: hidden;
         clip-path: inset(50%);
+      }
+      :deep(.review-text-size select) {
+        min-height: 36px;
+        padding: 0 4px;
+        font-size: 14px;
+      }
+      :deep(.status-tag) {
+        font-size: 12px;
+        gap: 4px;
+      }
+      :deep(.pagination) {
+        gap: 4px;
       }
     }
     button {
@@ -289,15 +321,22 @@ export default {
     }
   }
   &__cards {
+    --review-card-base-size: var(--review-text-size);
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: $base-space;
+    @include media(">=desktop") {
+      gap: $base-space * 3;
+    }
     @include media("<=tablet") {
       grid-template-columns: minmax(0, 1fr);
     }
   }
   &__card {
     min-width: 0;
+    &--arabic {
+      --review-text-size: calc(var(--review-card-base-size) + 3px);
+    }
     h2 {
       font-size: 12px;
       color: var(--fg-secondary);
@@ -314,6 +353,18 @@ export default {
       font-style: normal;
       padding: 6px 8px;
     }
+    @include media(">=desktop") {
+      h2 {
+        font-size: 14px;
+        margin-bottom: $base-space;
+      }
+      :deep(.content__text),
+      :deep(.markdown-render) {
+        min-height: clamp(104px, 15vh, 152px);
+        line-height: 1.5;
+        padding: $base-space * 2;
+      }
+    }
   }
   &__judgments {
     flex: 1;
@@ -321,12 +372,21 @@ export default {
     min-height: 0;
     min-width: 0;
     margin: 0;
+    @include media("<=tablet") {
+      &.questions-form {
+        gap: 0;
+      }
+    }
     :deep(.questions-form__content) {
       flex: 1;
       min-height: 0;
       overflow: auto;
       padding: $base-space;
       scroll-padding-block: $base-space * 2;
+      @include media(">=desktop") {
+        padding: $base-space * 3;
+        gap: $base-space * 3;
+      }
     }
     :deep(.questions) {
       gap: $base-space;
@@ -346,15 +406,55 @@ export default {
       padding-bottom: max(#{$base-space}, env(safe-area-inset-bottom));
       background: var(--bg-accent-grey-1);
       border-top: 1px solid var(--bg-opacity-10);
+      @include media(">=desktop") {
+        padding: $base-space * 2 $base-space * 3;
+        padding-bottom: max(#{$base-space * 2}, env(safe-area-inset-bottom));
+      }
+    }
+    @include media(">=desktop") {
+      :deep(.footer-form__message) {
+        font-size: 14px;
+        margin-bottom: $base-space * 1.5;
+      }
+      :deep(.footer-form__content) {
+        gap: $base-space * 1.5;
+        background: transparent;
+      }
+      :deep(.footer-form__content .button) {
+        min-height: 56px;
+        font-size: 16px;
+        font-weight: 600;
+        border-color: var(--bg-opacity-20);
+      }
+      :deep(.footer-form__content:hover .button--submit:enabled:not(:hover)) {
+        background: var(--bg-status-submitted);
+      }
     }
   }
   &__details {
-    margin-top: $base-space;
+    display: grid;
+    gap: $base-space * 3;
+    padding-top: $base-space;
     summary {
       padding: $base-space;
       min-height: 44px;
       cursor: pointer;
       color: var(--fg-secondary);
+    }
+    @include media(">=desktop") {
+      gap: 0;
+      padding: 0;
+      details {
+        min-width: 0;
+        border-top: 1px solid var(--bg-opacity-10);
+      }
+      summary {
+        padding: 12px 0;
+        font-weight: 500;
+      }
+      summary:hover {
+        color: var(--fg-primary);
+      }
     }
   }
 }

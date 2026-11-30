@@ -12,3 +12,7 @@
 
 # Package dependencies
 !docker/quickstart.requirements.txt
+
+# Devbox build
+!deploy/devbox/**
+!argilla-frontend/dist/**

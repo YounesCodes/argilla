@@ -10,6 +10,7 @@
     <div class="questions-form__content">
       <slot name="before-questions" />
       <QuestionsComponent
+        v-if="visibleQuestions.length"
         :questions="visibleQuestions"
         :autofocusPosition="autofocusPosition"
         :is-bulk-mode="isBulkMode"
@@ -19,6 +20,9 @@
     </div>
     <div class="footer-form">
       <slot name="before-actions" />
+      <p v-if="needsReviewDecision" class="footer-form__message" role="status">
+        {{ $t("translationReview.resolveNeedsEdit") }}
+      </p>
       <div class="footer-form__content">
         <BaseButton
           v-if="showDiscardButton || isDiscarding"
@@ -65,12 +69,7 @@
           ]"
           :loading-progress="progress"
           :loading="isSubmitting"
-          :disabled="
-            !questionAreCompletedCorrectly ||
-            isSubmitDisabled ||
-            isSaving ||
-            !record.id
-          "
+          :disabled="!canSubmit"
           :data-title="
             !!record.id
               ? !isSaving
@@ -93,8 +92,18 @@
 <script>
 import "assets/icons/external-link";
 import "assets/icons/refresh";
+import { useDataset } from "~/v1/infrastructure/storage/DatasetStorage";
+import {
+  REVIEW_DATASET,
+  overallDecision,
+  reviewDecisionQuestions,
+} from "../mode/overallReviewDecision";
 
 export default {
+  setup() {
+    const { state: dataset } = useDataset();
+    return { dataset };
+  },
   props: {
     hiddenQuestionNames: {
       type: Array,
@@ -199,6 +208,22 @@ export default {
     questionAreCompletedCorrectly() {
       return this.record.questionAreCompletedCorrectly();
     },
+    needsReviewDecision() {
+      return (
+        this.dataset?.name === REVIEW_DATASET &&
+        overallDecision(reviewDecisionQuestions(this.record.questions)) ===
+          "needs_edit"
+      );
+    },
+    canSubmit() {
+      return (
+        !!this.record.id &&
+        !this.isSaving &&
+        !this.isSubmitDisabled &&
+        !this.needsReviewDecision &&
+        this.questionAreCompletedCorrectly
+      );
+    },
     isSaving() {
       return this.isDraftSaving || this.isDiscarding || this.isSubmitting;
     },
@@ -287,12 +312,7 @@ export default {
       }
     },
     onSubmit() {
-      if (
-        this.isSubmitDisabled ||
-        this.isSaving ||
-        !this.questionAreCompletedCorrectly
-      )
-        return;
+      if (!this.canSubmit) return;
 
       this.$emit("on-submit-responses");
     },
@@ -372,6 +392,11 @@ export default {
 }
 
 .footer-form {
+  &__message {
+    margin: 0 0 $base-space;
+    font-size: 12px;
+    color: var(--fg-secondary);
+  }
   &__content {
     display: flex;
     flex-direction: row;

@@ -53,6 +53,7 @@ export default {
   padding: 0;
   background: var(--bg-form);
   border-radius: $border-radius-m;
+  min-inline-size: 0;
   legend {
     font-size: 14px;
     padding-top: $base-space;
@@ -66,7 +67,7 @@ export default {
   }
   &__options {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: $base-space;
   }
   label {
@@ -87,6 +88,41 @@ export default {
   p {
     font-size: 12px;
     color: var(--fg-secondary);
+  }
+  @include media(">=desktop") {
+    margin-bottom: $base-space * 1.5;
+    background: transparent;
+    legend {
+      padding: 0 0 $base-space;
+      font-size: 16px;
+      font-weight: 600;
+    }
+    &__options {
+      gap: $base-space * 1.5;
+    }
+    label {
+      gap: $base-space;
+      min-height: 54px;
+      font-size: 16px;
+      font-weight: 600;
+      background: var(--bg-form);
+    }
+    label:has(input:focus-visible) {
+      outline: 2px solid var(--fg-cuaternary);
+      outline-offset: 2px;
+    }
+    &:enabled label:hover {
+      border-color: var(--fg-cuaternary);
+    }
+    input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--fg-cuaternary);
+    }
+    p {
+      margin: $base-space 0 0;
+      font-size: 14px;
+    }
   }
 }
 </style>

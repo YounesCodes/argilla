@@ -4,14 +4,21 @@ export const CRITERIA = [
   "english_translation",
   "french_translation",
 ];
-export const DECISIONS = ["accept", "reject", "needs_edit"];
+export const DECISIONS = ["accept", "reject"];
+
+export function reviewDecisionQuestions(questions) {
+  return questions.filter((question) => CRITERIA.includes(question.name));
+}
 
 export function overallDecision(questions) {
-  if (questions.length !== CRITERIA.length) return null;
   const values = questions.map((question) => question.answer.valuesAnswered);
-  if (values.includes("reject")) return "reject";
   if (values.includes("needs_edit")) return "needs_edit";
-  return values.every((value) => value === "accept") ? "accept" : null;
+  if (
+    values.length !== CRITERIA.length ||
+    !values.every((value) => DECISIONS.includes(value))
+  )
+    return null;
+  return values.includes("reject") ? "reject" : "accept";
 }
 
 export function setOverallDecision(questions, decision) {
